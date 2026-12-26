@@ -1,5 +1,7 @@
-pdfplumber
+﻿pdfplumber
 pytesseract
 Pillow
+opencv-python
+numpy
 pytest
 reportlab

@@ -1,17 +1,18 @@
+﻿# Menu & Supplier Catalogue OCR Extractor
 
-# Menu & Supplier Catalogue OCR Extractor
-
-A standalone Python service that extracts business details and structured menu or supplier catalogue items from PDF and image files.
+A standalone Python application that extracts business details and structured menu items or supplier catalogue products from PDF and image files.
 
 ## Features
 
-- PDF text extraction using pdfplumber.
-- Image OCR using pytesseract.
-- Mockable OCR adapter for testing without Tesseract.
-- Business metadata extraction.
-- Menu and supplier product parsing.
-- JSON output.
-- Graceful handling of missing prices and unreadable files.
+- Extract text from PDFs using pdfplumber.
+- Extract text from images using Tesseract OCR.
+- Support scanned PDF OCR fallback.
+- Extract business names, phone numbers, email addresses and addresses.
+- Extract menu items and supplier products with prices and categories.
+- Detect and extract multiple businesses from a single image.
+- Save individual business JSON files and a combined JSON result.
+- Support mockable OCR for testing without running Tesseract.
+- Handle missing prices, unreadable images and unsupported files gracefully.
 
 ## Project Structure
 
@@ -37,7 +38,7 @@ Install dependencies:
 
     pip install -r requirements.txt
 
-For actual image OCR, install the Tesseract OCR executable and configure its PATH.
+Install the Tesseract OCR executable separately and ensure it is accessible through PATH.
 
 ## Usage
 
@@ -49,13 +50,21 @@ Extract a supplier catalogue:
 
     python cli.py supplier.png --type PRODUCT
 
-Supported image formats:
+Extract multiple businesses from one image:
 
-- PNG
-- JPG
-- JPEG
-- TIFF
-- BMP
+    python cli.py advertisements.png --multi
+
+Extract multiple businesses as products:
+
+    python cli.py catalogue.png --type PRODUCT --multi
+
+Specify an output directory:
+
+    python cli.py advertisements.png --multi --output results
+
+The multi-business mode saves each detected business as a separate JSON file and also creates all_businesses.json.
+
+Supported image formats include PNG, JPG, JPEG, TIFF and BMP.
 
 ## Python Usage
 
@@ -64,6 +73,17 @@ Supported image formats:
     result = extract_catalogue(
         "menu.pdf",
         item_type="MENU_ITEM"
+    )
+
+    print(result)
+
+For multiple businesses:
+
+    from menu_catalogue_ocr import extract_multi_catalogue
+
+    result = extract_multi_catalogue(
+        "advertisements.png",
+        item_type="PRODUCT"
     )
 
     print(result)
@@ -91,14 +111,17 @@ Supported image formats:
 
 ## Testing
 
-Run:
+Run the complete test suite from the repository root:
 
-    python -m unittest tests/test_menu_catalogue_ocr.py -v
+    python -m unittest discover -s tests -v
 
 ## Technologies
 
 - Python
 - pdfplumber
 - pytesseract
+- Tesseract OCR
 - Pillow
+- OpenCV
+- NumPy
 - unittest
