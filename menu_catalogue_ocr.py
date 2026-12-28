@@ -4,7 +4,7 @@ from string import digits
 
 import pdfplumber
 import pytesseract
-from PIL import Image, ImageOps, ImageEnhance
+from PIL import Image, ImageOps, ImageEnhance, ImageFilter
 
 import cv2
 import numpy as np
@@ -101,6 +101,9 @@ def preprocess_image(file_path):
         image = image.resize((image.width * 2, image.height * 2))
         image = ImageOps.autocontrast(image)
         image = ImageEnhance.Contrast(image).enhance(1.5)
+        image = image.filter(
+            ImageFilter.UnsharpMask(radius=2, percent=125, threshold=3)
+        )
         image.save(output_path)
 
     return output_path
@@ -494,28 +497,34 @@ def extract_text(file_path, ocr_callable=None):
 
 
 def extract_business_details(text):
-    """Extract business metadata while avoiding contact/address mixing."""
+    """Extract business metadata and outreach classification."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
 
     phone = extract_valid_phone(text)
 
-    # Remove spaces, hyphens and other non-digit characters.
     if phone:
         phone = re.sub(r"\D", "", phone)
 
-    email_match = re.search(
-        r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
-        text
+    email = extract_email(text)
+    address = extract_address_candidate(text)
+    business_name = identify_business_name(text) or (
+        lines[0] if lines else None
     )
 
-    address = extract_address_candidate(text)
-    business_name = identify_business_name(text) or (lines[0] if lines else None)
+    business_category, services = infer_business_category(text)
+
+    completeness_tier = determine_completeness(
+        business_name, phone, email, address
+    )
 
     return {
         "business_name": business_name,
         "phone": phone,
         "address": address,
-        "email": email_match.group(0) if email_match else None
+        "email": email,
+        "business_category": business_category,
+        "services": services,
+        "completeness_tier": completeness_tier
     }
 
 def extract_businesses(text):
@@ -892,3 +901,53 @@ def extract_catalogue(file_path, item_type="MENU_ITEM", ocr_callable=None):
             },
             "items": []
         }
+
+def extract_email(text):
+    """Extract emails despite common OCR spacing and artifacts."""
+    normalized = re.sub(
+        r"\s*\[(?:at|dot)\]\s*|\s*\((?:at|dot)\)\s*|\s+(?:at|dot)\s+",
+        lambda m: "@" if "at" in m.group(0).lower() else ".",
+        text,
+        flags=re.I
+    )
+
+    normalized = re.sub(r"\s*@\s*", "@", normalized)
+    normalized = re.sub(r"\s*\.\s*", ".", normalized)
+
+    match = re.search(
+        r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
+        normalized
+    )
+    return match.group(0) if match else None
+
+
+def infer_business_category(text):
+    """Infer broad business category and services."""
+    categories = [
+        (r"tuition|coaching|academy|classes|education",
+         "Tuition / Coaching", ["Tuition"]),
+        (r"preschool|pre-school|kindergarten|nursery",
+         "Education / Preschool", ["Preschool Education"]),
+        (r"restaurant|cafe|food|hotel|catering",
+         "Food / Hospitality", ["Food Services"]),
+        (r"flower|florist",
+         "Flower Shop", ["Flower Sales"]),
+        (r"bird.?net|netting",
+         "Safety / Netting", ["Net Installation"]),
+        (r"mart|shop|store|collection",
+         "Retail", ["Product Sales"]),
+    ]
+
+    for pattern, category, services in categories:
+        if re.search(pattern, text, re.I):
+            return category, services
+
+    return "Other", []
+
+
+def determine_completeness(business_name, phone, email, address):
+    """Classify listing completeness for downstream outreach."""
+    if business_name and (phone or email) and address:
+        return "COMPLETE_LISTING"
+
+    return "PARTIAL_OUTREACH"
