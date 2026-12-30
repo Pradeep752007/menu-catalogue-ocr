@@ -49,6 +49,12 @@ def main():
     )
 
     parser.add_argument(
+        "--lang",
+        default="eng",
+        help="Tesseract OCR language, e.g. eng or eng+guj"
+    )
+
+    parser.add_argument(
         "--output",
         default="output",
         help="Directory where JSON files will be saved"
@@ -62,7 +68,8 @@ def main():
     if args.multi:
         result = extract_multi_catalogue(
             args.file,
-            item_type=args.type
+            item_type=args.type,
+            lang=args.lang
         )
 
         businesses = result.get("businesses", [])
@@ -101,7 +108,8 @@ def main():
     else:
         result = extract_catalogue(
             args.file,
-            item_type=args.type
+            item_type=args.type,
+            lang=args.lang
         )
 
         save_json(
